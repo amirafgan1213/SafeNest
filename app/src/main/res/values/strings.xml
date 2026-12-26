@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">SafeNest</string>
+    <string name="accessibility_service_label">SafeNest App &amp; Web Guard</string>
+    <string name="accessibility_service_description">Detects blocked apps, enforces daily app limits, and checks browser address bars for restricted websites under parent supervision.</string>
+    <string name="notification_service_label">SafeNest Chat Alert Guard</string>
+    <string name="device_admin_label">SafeNest Uninstall Protection</string>
+    <string name="device_admin_description">Prevents unauthorized uninstallation of SafeNest without the Parent PIN.</string>
+    <string name="fg_notification_title">Family Protection Active</string>
+    <string name="fg_notification_body">SafeNest is enforcing screen time limits, web safety, and location check-ins.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="pause_device_now">Pause Device Now</string>
+    <string name="resume_device">Resume Device</string>
+    <string name="parent_pin_title">Parent PIN Required</string>
+    <string name="unlock_with_biometric">Use Biometric Unlock</string>
+</resources>

@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(items, maxItems) {
+      return items is list &&
+             items.size() <= maxItems &&
+             (items.size() == 0 || (items[0] is string && items[0].size() <= 160));
+    }
+
+    // Entity 1: FamilyPolicy validation helper
+    function isValidFamilyPolicy(data, userId) {
+      return data.userId == userId &&
+             data.deviceRole in ['PARENT', 'CHILD'] &&
+             data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 60 &&
+             data.devicePaused is bool &&
+             data.pinHash is string && data.pinHash.size() <= 128 &&
+             data.biometricEnabled is bool &&
+             data.dnsFilterEnabled is bool &&
+             data.blockAdultDomains is bool &&
+             data.blockGamblingDomains is bool &&
+             isValidStringList(data.customBlockedDomains, 100) &&
+             isValidStringList(data.flaggedKeywords, 100) &&
+             data.batteryLevel is int && data.batteryLevel >= 0 && data.batteryLevel <= 100 &&
+             data.batteryOptimizationIgnored is bool &&
+             data.networkStatus in ['ONLINE', 'OFFLINE', 'AIRPLANE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Entity 2: RemoteAppRule validation helper
+    function isValidAppRule(data, userId) {
+      return data.userId == userId &&
+             data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 160 &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 100 &&
+             data.blocked is bool &&
+             data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 0 && data.dailyLimitMinutes <= 1440 &&
+             data.status in ['INSTALLED', 'UNINSTALLED'] &&
+             data.todayUsageMinutes is int && data.todayUsageMinutes >= 0 && data.todayUsageMinutes <= 1440 &&
+             data.todayDataBytes is int && data.todayDataBytes >= 0 && data.todayDataBytes <= 100000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Entity 3: RemoteSafeZone validation helper
+    function isValidSafeZone(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.radiusMeters is number && data.radiusMeters >= 50.0 && data.radiusMeters <= 5000.0 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Entity 4: RemoteAlert validation helper
+    function isValidAlert(data, userId) {
+      return data.userId == userId &&
+             data.category in [
+               'APP_BLOCKED', 'WEB_BLOCKED', 'KEYWORD_FLAG', 'GEOFENCE',
+               'LOW_BATTERY', 'NETWORK_TAMPER', 'APP_INSTALL', 'APP_UNINSTALL'
+             ] &&
+             data.severity in ['INFO', 'WARNING', 'HIGH'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.detail is string && data.detail.size() <= 500 &&
+             data.sourceApp is string && data.sourceApp.size() <= 120 &&
+             data.acknowledged is bool &&
+             data.eventEpochMs is int && data.eventEpochMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Entity 5: RemoteLocationPoint validation helper
+    function isValidLocationPoint(data, userId) {
+      return data.userId == userId &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 10000.0 &&
+             data.zoneName is string && data.zoneName.size() <= 80 &&
+             data.recordedEpochMs is int && data.recordedEpochMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // 1. Family Policy & Device Health Config
+      match /config/{configId} {
+        allow get: if isOwner(userId) && isValidId(configId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(configId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'deviceRole', 'childName', 'devicePaused', 'pinHash',
+                           'biometricEnabled', 'dnsFilterEnabled', 'blockAdultDomains',
+                           'blockGamblingDomains', 'customBlockedDomains', 'flaggedKeywords',
+                           'batteryLevel', 'batteryOptimizationIgnored', 'networkStatus',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceRole', 'childName', 'devicePaused', 'pinHash',
+                           'biometricEnabled', 'dnsFilterEnabled', 'blockAdultDomains',
+                           'blockGamblingDomains', 'customBlockedDomains', 'flaggedKeywords',
+                           'batteryLevel', 'batteryOptimizationIgnored', 'networkStatus',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFamilyPolicy(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(configId) &&
+                         isValidFamilyPolicy(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Parent control policy / pause / DNS / PIN update
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'deviceRole', 'childName', 'devicePaused', 'pinHash',
+                             'biometricEnabled', 'dnsFilterEnabled', 'blockAdultDomains',
+                             'blockGamblingDomains', 'customBlockedDomains', 'flaggedKeywords',
+                             'updatedAt'
+                           ]) ||
+                           // Action: Child device health heartbeat update
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'batteryLevel', 'batteryOptimizationIgnored', 'networkStatus', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isOwner(userId) && isValidId(configId);
+      }
+
+      // 2. Per-App Block Rules & Synced Usage/Data Metrics
+      match /app_rules/{ruleId} {
+        allow get: if isOwner(userId) && isValidId(ruleId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'packageName', 'appName', 'blocked', 'dailyLimitMinutes',
+                           'status', 'todayUsageMinutes', 'todayDataBytes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'packageName', 'appName', 'blocked', 'dailyLimitMinutes',
+                           'status', 'todayUsageMinutes', 'todayDataBytes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAppRule(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         isValidAppRule(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().packageName == existing().packageName &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Parent toggles block or daily limit
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'blocked', 'dailyLimitMinutes', 'updatedAt'
+                           ]) ||
+                           // Action: Child agent syncs usage, data, app name, or install status
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'appName', 'status', 'todayUsageMinutes', 'todayDataBytes', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      // 3. Safe Zones (Geofences)
+      match /safe_zones/{zoneId} {
+        allow get: if isOwner(userId) && isValidId(zoneId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(zoneId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'latitude', 'longitude', 'radiusMeters',
+                           'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'latitude', 'longitude', 'radiusMeters',
+                           'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSafeZone(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(zoneId) &&
+                         isValidSafeZone(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'latitude', 'longitude', 'radiusMeters', 'active', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(zoneId);
+      }
+
+      // 4. Safety Alerts Feed
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(alertId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'severity', 'title', 'detail',
+                           'sourceApp', 'acknowledged', 'eventEpochMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'severity', 'title', 'detail',
+                           'sourceApp', 'acknowledged', 'eventEpochMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAlert(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidAlert(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().category == existing().category &&
+                         incoming().eventEpochMs == existing().eventEpochMs &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'acknowledged', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(alertId);
+      }
+
+      // 5. GPS Location History Breadcrumbs
+      match /locations/{locationId} {
+        allow get: if isOwner(userId) && isValidId(locationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(locationId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'latitude', 'longitude', 'accuracyMeters',
+                           'zoneName', 'recordedEpochMs', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'latitude', 'longitude', 'accuracyMeters',
+                           'zoneName', 'recordedEpochMs', 'createdAt'
+                         ]) &&
+                         isValidLocationPoint(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(locationId);
+      }
+    }
+  }
+}

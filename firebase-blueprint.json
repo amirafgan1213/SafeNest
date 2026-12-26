@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "FamilyPolicy": {
+      "title": "FamilyPolicy",
+      "description": "Device-wide parental control settings, pause state, DNS filter lists, alert keywords, and child device health telemetry synced between Parent Dashboard and Child Device Agent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "deviceRole": { "type": "string", "enum": ["PARENT", "CHILD"] },
+        "childName": { "type": "string", "description": "Child display name" },
+        "devicePaused": { "type": "boolean", "description": "Immediate remote pause lock toggle" },
+        "pinHash": { "type": "string", "description": "SHA-256 salted hash of 4-digit Parent PIN" },
+        "biometricEnabled": { "type": "boolean" },
+        "dnsFilterEnabled": { "type": "boolean" },
+        "blockAdultDomains": { "type": "boolean" },
+        "blockGamblingDomains": { "type": "boolean" },
+        "customBlockedDomains": { "type": "array", "description": "Custom blacklisted domains (max 100)" },
+        "flaggedKeywords": { "type": "array", "description": "High-risk notification/browser keywords (max 100)" },
+        "batteryLevel": { "type": "integer", "description": "Last reported battery percentage 0-100" },
+        "batteryOptimizationIgnored": { "type": "boolean", "description": "Whether Unrestricted battery mode is active" },
+        "networkStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE", "AIRPLANE"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "deviceRole",
+        "childName",
+        "devicePaused",
+        "pinHash",
+        "biometricEnabled",
+        "dnsFilterEnabled",
+        "blockAdultDomains",
+        "blockGamblingDomains",
+        "customBlockedDomains",
+        "flaggedKeywords",
+        "batteryLevel",
+        "batteryOptimizationIgnored",
+        "networkStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RemoteAppRule": {
+      "title": "RemoteAppRule",
+      "description": "Per-app block rule, daily usage limit, install status, and synced usage/data totals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "packageName": { "type": "string" },
+        "appName": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["INSTALLED", "UNINSTALLED"] },
+        "todayUsageMinutes": { "type": "integer" },
+        "todayDataBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "packageName",
+        "appName",
+        "blocked",
+        "dailyLimitMinutes",
+        "status",
+        "todayUsageMinutes",
+        "todayDataBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RemoteSafeZone": {
+      "title": "RemoteSafeZone",
+      "description": "Circular geofence safe zone configured by parents (e.g., Home, School).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "latitude",
+        "longitude",
+        "radiusMeters",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RemoteAlert": {
+      "title": "RemoteAlert",
+      "description": "Chronological parent alert event for flagged notifications, geofences, blocked attempts, low battery, and tamper/lifecycle events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["APP_BLOCKED", "WEB_BLOCKED", "KEYWORD_FLAG", "GEOFENCE", "LOW_BATTERY", "NETWORK_TAMPER", "APP_INSTALL", "APP_UNINSTALL"]
+        },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "HIGH"] },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "sourceApp": { "type": "string" },
+        "acknowledged": { "type": "boolean" },
+        "eventEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "category",
+        "severity",
+        "title",
+        "detail",
+        "sourceApp",
+        "acknowledged",
+        "eventEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RemoteLocationPoint": {
+      "title": "RemoteLocationPoint",
+      "description": "GPS location breadcrumb recorded by the child device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "zoneName": { "type": "string" },
+        "recordedEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "zoneName",
+        "recordedEpochMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/FamilyPolicy" },
+      "description": "Family control policy and device health heartbeat"
+    },
+    "/users/{userId}/app_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/RemoteAppRule" },
+      "description": "Per-app block rules, limits, and synced usage/data metrics"
+    },
+    "/users/{userId}/safe_zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/RemoteSafeZone" },
+      "description": "Parent-defined geofence safe zones"
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/RemoteAlert" },
+      "description": "Real-time safety alerts feed"
+    },
+    "/users/{userId}/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/RemoteLocationPoint" },
+      "description": "Child GPS location breadcrumb history"
+    }
+  }
+}
